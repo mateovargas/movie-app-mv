@@ -1,38 +1,62 @@
 # Movies
 
-A small React app that saves movies to a Firebase Realtime Database. Built with
-[Vite](https://vite.dev), React 19, TypeScript and Tailwind CSS 4, and styled to match
-[mateovargas.github.io](https://mateovargas.github.io) (same colour tokens, fonts and light/dark theme).
+Save your favourite movies and see which of your streaming services has them. Built with
+[Vite](https://vite.dev), React 19, TypeScript and Tailwind CSS 4, styled to match
+[mateovargas.github.io](https://mateovargas.github.io). Accounts and data live in Firebase
+(Authentication + Realtime Database); movie and streaming data comes from [TMDB](https://www.themoviedb.org).
 
 ## Develop
 
-Requires Node.js 22 or newer.
+Requires Node.js 22+. The Firebase emulators also need Java 25+.
 
 ```sh
 npm install
-npm run dev       # http://localhost:5173
-npm test          # Vitest + Testing Library
-npm run build     # type-check, then build to dist/
-npm run preview   # serve the built site
+npm run emulators      # terminal 1: local Firebase Auth + Database, no project needed
+npm run dev:emulators  # terminal 2: the app, pointed at the emulators
 ```
 
-## Configuration
+Copy `.env.example` to `.env.local` and set at least `VITE_TMDB_TOKEN`. To use a real Firebase project
+instead of the emulators, fill in the `VITE_FIREBASE_*` values and run `npm run dev`.
 
-The app talks to Firebase's REST API. By default it uses the original project's database; to point it
-elsewhere, copy `.env.example` to `.env.local` and set `VITE_FIREBASE_DB_URL`. For the deployed site, set a
-repository variable of the same name under **Settings → Secrets and variables → Actions → Variables**.
+```sh
+npm test            # unit tests (Vitest)
+npm run test:rules  # security-rules tests against the database emulator
+npm run build       # type-check, then build to dist/
+```
 
-## Layout
+## Data model
 
-| Path | What it is |
-| --- | --- |
-| `src/App.tsx` | Page layout, loading and error states. |
-| `src/components/` | Add-movie form, movie card, theme toggle. |
-| `src/lib/movies.ts` | Firebase REST calls and response parsing. |
-| `src/styles.css` | Colour tokens for the dark and light themes, fonts and shared styles. |
+Passwords are never stored in the database: Firebase Authentication keeps the email and a hashed password.
+
+```
+users/{uid}
+  username:     "mateo_v"         unique, lowercase, can't change
+  displayName:  "Mateo Vargas"
+  createdAt:    1734567890000
+  favorites/{tmdbMovieId}:   { title, posterPath?, releaseDate?, addedAt }
+  services/{tmdbProviderId}: { name, logoPath? }
+
+usernames/{username}: uid         reserves each username for one account
+```
+
+`database.rules.json` enforces this shape, keeps each profile private to its owner, and makes usernames
+unique. Sign-up writes the profile and the username claim in one atomic update.
+
+## Setting up a Firebase project
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com) and add a **Web app**.
+2. **Authentication → Sign-in method**: enable **Email/Password**.
+3. **Realtime Database**: create a database, then deploy the rules: `npx firebase deploy --only database --project <id>`.
+4. **Authentication → Settings → Authorized domains**: add `mateovargas.github.io`.
+5. Put the web app's config in `.env.local` (see `.env.example`).
 
 ## Deploy
 
-Every push to `main` runs `.github/workflows/deploy.yml`, which tests, builds and publishes the site to
-`https://mateovargas.github.io/movie-app-mv/`. This needs **Settings → Pages → Build and deployment → Source**
-set to **GitHub Actions**.
+Every push to `main` runs `.github/workflows/deploy.yml`: unit tests, rules tests, build, then publish to
+`https://mateovargas.github.io/movie-app-mv/`. Set **Settings → Pages → Source** to **GitHub Actions**, and add
+the `VITE_*` values from `.env.example` under **Settings → Secrets and variables → Actions → Variables**.
+
+These values end up in the public JavaScript bundle. That's expected for a Firebase web config (the
+security rules protect the data) and acceptable for a read-only TMDB token.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data by JustWatch.

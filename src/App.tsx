@@ -1,57 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
-import AddMovieForm from './components/AddMovieForm';
-import MovieCard from './components/MovieCard';
+import { useEffect, useState } from 'react';
+import AuthScreen from './components/AuthScreen';
+import Discover from './components/Discover';
+import Favorites from './components/Favorites';
+import Profile from './components/Profile';
 import ThemeToggle from './components/ThemeToggle';
-import { addMovie, fetchMovies, type Movie, type NewMovie } from './lib/movies';
+import { useAuth } from './hooks/useAuth';
+import { useProfile } from './hooks/useProfile';
+import type { User } from 'firebase/auth';
+
+const TABS = [
+  { id: 'favorites', label: 'Favourites' },
+  { id: 'discover', label: 'Discover' },
+  { id: 'profile', label: 'Profile' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+function tabFromHash(): Tab {
+  const id = location.hash.slice(2);
+  return TABS.some((t) => t.id === id) ? (id as Tab) : 'favorites';
+}
 
 export default function App() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      setMovies(await fetchMovies(signal));
-    } catch (e) {
-      if (signal?.aborted) return;
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
-    }
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  async function handleAdd(movie: NewMovie) {
-    const saved = await addMovie(movie);
-    setMovies((current) => [...current, saved]);
-  }
-
-  let content;
-  if (error) {
-    content = (
-      <p role="alert" className="card p-6 text-danger">
-        {error}
-      </p>
-    );
-  } else if (isLoading) {
-    content = <p className="text-muted">Loading movies…</p>;
-  } else if (movies.length === 0) {
-    content = <p className="text-muted">No movies yet. Add the first one.</p>;
-  } else {
-    content = (
-      <ul className="grid gap-4">
-        {movies.map((movie) => (
-          <MovieCard key={movie.id} {...movie} />
-        ))}
-      </ul>
-    );
-  }
+  const user = useAuth();
 
   return (
     <>
@@ -65,38 +35,65 @@ export default function App() {
             <span className="grid size-9 place-items-center rounded-lg bg-cyan text-sm font-bold text-ink transition-transform group-hover:-rotate-6" aria-hidden="true">
               MV
             </span>
-            <span className="transition-colors group-hover:text-cyan">Mateo Vargas</span>
+            <span className="hidden transition-colors group-hover:text-cyan sm:inline">Mateo Vargas</span>
           </a>
           <ThemeToggle />
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-5 pb-24 pt-12 sm:px-8 sm:pt-20">
-        <header className="mb-10 sm:mb-14">
-          <p className="eyebrow mb-3">Web app</p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Movies</h1>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-muted">
-            A small React app that saves movies to a Firebase Realtime Database.
-          </p>
-        </header>
-
-        <div className="grid items-start gap-8 lg:grid-cols-[22rem_1fr]">
-          <div className="lg:sticky lg:top-24">
-            <AddMovieForm onAdd={handleAdd} />
-          </div>
-          <section aria-labelledby="list-heading" className="space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <h2 id="list-heading" className="font-display text-xl font-semibold">
-                Your movies{!isLoading && !error && <span className="ml-2 text-muted">({movies.length})</span>}
-              </h2>
-              <button type="button" className="btn-ghost" onClick={() => load()} disabled={isLoading}>
-                Refresh
-              </button>
-            </div>
-            {content}
-          </section>
-        </div>
+      <main className="mx-auto w-full max-w-5xl px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
+        {user === undefined ? <p className="text-muted">Loading…</p> : user ? <SignedIn user={user} /> : <AuthScreen />}
       </main>
+
+      <footer className="mx-auto max-w-5xl px-5 pb-10 text-xs text-muted sm:px-8">
+        This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by JustWatch.
+      </footer>
+    </>
+  );
+}
+
+function SignedIn({ user }: { user: User }) {
+  const { profile, error } = useProfile(user.uid);
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  if (profile === undefined) return <p className="text-muted">Loading your profile…</p>;
+  if (!profile) return <p role="alert" className="text-danger">{error ?? 'Your profile couldn’t be found.'}</p>;
+
+  return (
+    <>
+      <header className="mb-8 sm:mb-10">
+        <p className="eyebrow mb-3">@{profile.username}</p>
+        <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+          Hi, {profile.displayName}
+        </h1>
+        <nav aria-label="Sections" className="mt-6 flex gap-1 overflow-x-auto">
+          {TABS.map((t) => (
+            <a
+              key={t.id}
+              href={`#/${t.id}`}
+              aria-current={tab === t.id ? 'page' : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                tab === t.id ? 'bg-raised text-cyan' : 'text-muted hover:text-fg'
+              }`}
+            >
+              {t.label}
+              {t.id === 'favorites' && profile.favorites && (
+                <span className="ml-1.5 text-muted">{Object.keys(profile.favorites).length}</span>
+              )}
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      {tab === 'favorites' && <Favorites uid={user.uid} profile={profile} onDiscover={() => (location.hash = '#/discover')} />}
+      {tab === 'discover' && <Discover uid={user.uid} profile={profile} />}
+      {tab === 'profile' && <Profile uid={user.uid} email={user.email} profile={profile} />}
     </>
   );
 }
