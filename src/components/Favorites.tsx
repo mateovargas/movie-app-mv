@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getMovie, imageUrl, REGION, type MovieDetails, type Provider } from '../lib/api';
 import { removeFavorite, type FavoriteMovie, type UserProfile } from '../lib/users';
 import Poster from './Poster';
+import { movieHref } from '../hooks/useRoute';
 
 interface Props {
   uid: string;
@@ -56,13 +57,15 @@ function FavoriteRow({ id, movie, myServices, onRemove }: {
 
   return (
     <li className="card flex gap-5 p-4 sm:p-5">
-      <div className="w-20 shrink-0 sm:w-24">
+      <a href={movieHref(id)} className="w-20 shrink-0 sm:w-24" tabIndex={-1} aria-hidden="true">
         <Poster path={movie.posterPath} title={movie.title} sizes="96px" />
-      </div>
+      </a>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="font-display text-lg font-semibold">{movie.title}</h3>
+            <h3 className="font-display text-lg font-semibold">
+              <a href={movieHref(id)} className="hover:text-cyan">{movie.title}</a>
+            </h3>
             <p className="text-sm text-muted">{credits.join(' · ')}</p>
             {details && details.cast.length > 0 && (
               <p className="mt-1 text-sm text-muted">With {details.cast.slice(0, 3).map((c) => c.name).join(', ')}</p>

@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { listGenres, searchMovies, type Genre, type MovieQuery, type MovieSearchResult } from '../lib/api';
 import { addFavorite, removeFavorite, type UserProfile } from '../lib/users';
+import { movieHref } from '../hooks/useRoute';
 import Poster from './Poster';
 
 interface Props {
   uid: string;
   profile: UserProfile;
+  /** Search from the URL, e.g. #/discover?actor=Tom%20Hardy (links on movie pages use this). */
+  params: URLSearchParams | null;
 }
 
-export default function Discover({ uid, profile }: Props) {
+export default function Discover({ uid, profile, params }: Props) {
   const [genres, setGenres] = useState<Genre[]>([]);
   // React clears the form after submitting; keep the query to refill it and to load more pages.
   const [query, setQuery] = useState<MovieQuery>({});
@@ -21,6 +24,23 @@ export default function Discover({ uid, profile }: Props) {
     listGenres(controller.signal).then(setGenres, () => {});
     return () => controller.abort();
   }, []);
+
+  const linked = params?.toString() ?? '';
+  useEffect(() => {
+    if (!linked) return;
+    const p = new URLSearchParams(linked);
+    const q: MovieQuery = {
+      title: p.get('title') ?? undefined,
+      director: p.get('director') ?? undefined,
+      actors: p.getAll('actor'),
+      genre: p.get('genre') ? Number(p.get('genre')) : undefined,
+      year: p.get('year') ? Number(p.get('year')) : undefined,
+    };
+    setQuery(q);
+    run(q);
+    // Clear the parameters so going back here doesn't search again.
+    history.replaceState(history.state, '', '#/discover');
+  }, [linked]);
 
   async function run(q: MovieQuery, append = false) {
     setIsLoading(true);
@@ -57,7 +77,7 @@ export default function Discover({ uid, profile }: Props) {
   return (
     <section aria-labelledby="discover-heading">
       <h2 id="discover-heading" className="sr-only">Discover</h2>
-      <form action={search} role="search" className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-6">
+      <form action={search} role="search" key={JSON.stringify(query)} className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-6">
         <Field id="title" label="Title" className="lg:col-span-2" defaultValue={query.title} placeholder="Inception" />
         <Field id="director" label="Director" className="lg:col-span-2" defaultValue={query.director} placeholder="Christopher Nolan" />
         <Field id="actors" label="Actors" className="lg:col-span-2" defaultValue={query.actors?.join(', ')} placeholder="Leonardo DiCaprio, Tom Hardy" />
@@ -89,8 +109,12 @@ export default function Discover({ uid, profile }: Props) {
               const saved = Boolean(profile.favorites?.[movie.id]);
               return (
                 <li key={movie.id} className="flex flex-col">
-                  <Poster path={movie.posterPath} title={movie.title} />
-                  <h3 className="mt-3 font-display font-semibold leading-snug">{movie.title}</h3>
+                  <a href={movieHref(movie.id)} className="group">
+                    <div className="transition duration-300 group-hover:-translate-y-1">
+                      <Poster path={movie.posterPath} title={movie.title} />
+                    </div>
+                    <h3 className="mt-3 font-display font-semibold leading-snug group-hover:text-cyan">{movie.title}</h3>
+                  </a>
                   <p className="text-sm text-muted">
                     {movie.year ?? 'Unreleased'}
                     {movie.rating !== null && <> · ★ {movie.rating}</>}

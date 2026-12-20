@@ -1,24 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import AuthScreen from './components/AuthScreen';
 import Discover from './components/Discover';
 import Favorites from './components/Favorites';
+import MovieDetails from './components/MovieDetails';
 import Profile from './components/Profile';
 import ThemeToggle from './components/ThemeToggle';
 import { useAuth } from './hooks/useAuth';
 import { useProfile } from './hooks/useProfile';
+import { useRoute, type Tab } from './hooks/useRoute';
 import type { User } from 'firebase/auth';
 
-const TABS = [
+const TABS: { id: Tab; label: string }[] = [
   { id: 'favorites', label: 'Favourites' },
   { id: 'discover', label: 'Discover' },
   { id: 'profile', label: 'Profile' },
-] as const;
-type Tab = (typeof TABS)[number]['id'];
+];
 
-function tabFromHash(): Tab {
-  const id = location.hash.slice(2);
-  return TABS.some((t) => t.id === id) ? (id as Tab) : 'favorites';
-}
+// Mark history entries made inside the app, so "Back" on a movie page knows it can go back.
+addEventListener('hashchange', () => {
+  if (!history.state?.inApp) history.replaceState({ ...history.state, inApp: true }, '');
+});
 
 export default function App() {
   const user = useAuth();
@@ -54,20 +55,29 @@ export default function App() {
 
 function SignedIn({ user }: { user: User }) {
   const { profile, error } = useProfile(user.uid);
-  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const route = useRoute();
+  const tab = route.name === 'movie' ? null : route.name;
 
+  // Remember each page's scroll position; open movie pages at the top.
+  const scroll = useRef<Record<string, number>>({});
+  const key = route.name === 'movie' ? `movie/${route.id}` : route.name;
+  const lastKey = useRef(key);
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash());
-    addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
-  }, []);
+    if (lastKey.current !== key) {
+      scroll.current[lastKey.current] = scrollY;
+      lastKey.current = key;
+      requestAnimationFrame(() => scrollTo(0, scroll.current[key] ?? 0));
+    }
+  }, [key]);
 
   if (profile === undefined) return <p className="text-muted">Loading your profile…</p>;
   if (!profile) return <p role="alert" className="text-danger">{error ?? 'Your profile couldn’t be found.'}</p>;
 
   return (
     <>
-      <header className="mb-8 sm:mb-10">
+      {route.name === 'movie' && <MovieDetails id={route.id} uid={user.uid} profile={profile} />}
+
+      <header className={`mb-8 sm:mb-10 ${tab ? '' : 'hidden'}`}>
         <p className="eyebrow mb-3">@{profile.username}</p>
         <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
           Hi, {profile.displayName}
@@ -92,7 +102,10 @@ function SignedIn({ user }: { user: User }) {
       </header>
 
       {tab === 'favorites' && <Favorites uid={user.uid} profile={profile} onDiscover={() => (location.hash = '#/discover')} />}
-      {tab === 'discover' && <Discover uid={user.uid} profile={profile} />}
+      {/* Kept mounted so search results survive a trip to a movie page and back. */}
+      <div hidden={tab !== 'discover'}>
+        <Discover uid={user.uid} profile={profile} params={route.name === 'discover' ? route.params : null} />
+      </div>
       {tab === 'profile' && <Profile uid={user.uid} email={user.email} profile={profile} />}
     </>
   );
