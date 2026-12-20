@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "movie-app-mv-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // Comma-separated origins allowed to call the API from a browser.
+    "ALLOWED_ORIGINS": "https://mateovargas.github.io,http://localhost:5173",
+    "DEFAULT_REGION": "US"
+  }
+  // The TMDB token is a secret, not a var:
+  //   local: put TMDB_TOKEN=... in api/.dev.vars
+  //   deployed: npx wrangler secret put TMDB_TOKEN
+}

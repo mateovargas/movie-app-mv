@@ -6,7 +6,7 @@ import {
 } from 'firebase/auth';
 import { get, onValue, ref, remove, set, update } from 'firebase/database';
 import { auth, db } from './firebase';
-import type { TmdbMovie, TmdbProvider } from './tmdb';
+import type { Movie, Provider } from './api';
 
 /**
  * Stored at /users/{uid}. The password is never stored here: Firebase Authentication
@@ -96,10 +96,10 @@ export function updateDisplayName(uid: string, displayName: string) {
   return set(ref(db, `users/${uid}/displayName`), displayName.trim());
 }
 
-export function addFavorite(uid: string, movie: TmdbMovie) {
+export function addFavorite(uid: string, movie: Movie) {
   const favorite: FavoriteMovie = { title: movie.title, addedAt: Date.now() };
-  if (movie.poster_path) favorite.posterPath = movie.poster_path;
-  if (movie.release_date) favorite.releaseDate = movie.release_date;
+  if (movie.posterPath) favorite.posterPath = movie.posterPath;
+  if (movie.releaseDate) favorite.releaseDate = movie.releaseDate;
   return set(ref(db, `users/${uid}/favorites/${movie.id}`), favorite);
 }
 
@@ -107,10 +107,10 @@ export function removeFavorite(uid: string, movieId: number | string) {
   return remove(ref(db, `users/${uid}/favorites/${movieId}`));
 }
 
-export function addService(uid: string, provider: TmdbProvider) {
-  const service: StreamingService = { name: provider.provider_name };
-  if (provider.logo_path) service.logoPath = provider.logo_path;
-  return set(ref(db, `users/${uid}/services/${provider.provider_id}`), service);
+export function addService(uid: string, provider: Provider) {
+  const service: StreamingService = { name: provider.name };
+  if (provider.logoPath) service.logoPath = provider.logoPath;
+  return set(ref(db, `users/${uid}/services/${provider.id}`), service);
 }
 
 export function removeService(uid: string, providerId: number | string) {

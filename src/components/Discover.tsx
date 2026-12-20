@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { searchMovies, type TmdbMovie } from '../lib/tmdb';
+import { useEffect, useState } from 'react';
+import { listGenres, searchMovies, type Genre, type MovieQuery, type MovieSearchResult } from '../lib/api';
 import { addFavorite, removeFavorite, type UserProfile } from '../lib/users';
 import Poster from './Poster';
 
@@ -9,62 +9,130 @@ interface Props {
 }
 
 export default function Discover({ uid, profile }: Props) {
-  const [results, setResults] = useState<TmdbMovie[] | null>(null);
+  const [genres, setGenres] = useState<Genre[]>([]);
+  // React clears the form after submitting; keep the query to refill it and to load more pages.
+  const [query, setQuery] = useState<MovieQuery>({});
+  const [result, setResult] = useState<MovieSearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
-  // React clears the form after submitting; keep the query so it stays in the box.
-  const [query, setQuery] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  async function search(form: FormData) {
-    const query = String(form.get('query') ?? '').trim();
-    setQuery(query);
-    if (!query) return;
-    setIsSearching(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    listGenres(controller.signal).then(setGenres, () => {});
+    return () => controller.abort();
+  }, []);
+
+  async function run(q: MovieQuery, append = false) {
+    setIsLoading(true);
     setError(null);
     try {
-      setResults(await searchMovies(query));
+      const next = await searchMovies(q);
+      setResult((prev) => (append && prev ? { ...next, results: [...prev.results, ...next.results] } : next));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Search failed.');
+      if (!append) setResult(null);
     }
-    setIsSearching(false);
+    setIsLoading(false);
   }
+
+  function search(form: FormData) {
+    const text = (name: string) => String(form.get(name) ?? '').trim();
+    const q: MovieQuery = {
+      title: text('title'),
+      director: text('director'),
+      actors: text('actors').split(',').map((a) => a.trim()).filter(Boolean),
+      genre: text('genre') ? Number(text('genre')) : undefined,
+      year: text('year') ? Number(text('year')) : undefined,
+    };
+    setQuery(q);
+    if (!q.title && !q.director && !q.actors?.length && !q.genre && !q.year) {
+      setError('Fill in at least one field.');
+      return;
+    }
+    run(q);
+  }
+
+  const matchedText = result && describeMatch(result);
 
   return (
     <section aria-labelledby="discover-heading">
       <h2 id="discover-heading" className="sr-only">Discover</h2>
-      <form action={search} role="search" className="flex gap-3">
-        <label htmlFor="query" className="sr-only">Search movies</label>
-        <input id="query" name="query" type="search" className="field flex-1" placeholder="Search for a movie…" defaultValue={query} />
-        <button type="submit" className="btn-primary" disabled={isSearching}>
-          {isSearching ? 'Searching…' : 'Search'}
-        </button>
+      <form action={search} role="search" className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-6">
+        <Field id="title" label="Title" className="lg:col-span-2" defaultValue={query.title} placeholder="Inception" />
+        <Field id="director" label="Director" className="lg:col-span-2" defaultValue={query.director} placeholder="Christopher Nolan" />
+        <Field id="actors" label="Actors" className="lg:col-span-2" defaultValue={query.actors?.join(', ')} placeholder="Leonardo DiCaprio, Tom Hardy" />
+        <div className="space-y-2 lg:col-span-2">
+          <label htmlFor="genre" className="block text-sm font-medium">Genre</label>
+          <select id="genre" name="genre" className="field" defaultValue={query.genre ?? ''} key={`${genres.length}-${query.genre}`}>
+            <option value="">Any genre</option>
+            {genres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </div>
+        <Field id="year" label="Year" type="number" min={1870} max={2100} defaultValue={query.year?.toString()} placeholder="2010" />
+        <div className="flex items-end sm:col-span-2 lg:col-span-3">
+          <button type="submit" className="btn-primary w-full lg:w-auto" disabled={isLoading}>
+            {isLoading && !result ? 'Searching…' : 'Search'}
+          </button>
+        </div>
       </form>
 
       {error && <p role="alert" className="mt-6 text-danger">{error}</p>}
-      {results?.length === 0 && <p className="mt-6 text-muted">No movies found.</p>}
 
-      {results && results.length > 0 && (
-        <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-          {results.map((movie) => {
-            const saved = Boolean(profile.favorites?.[movie.id]);
-            return (
-              <li key={movie.id} className="flex flex-col">
-                <Poster path={movie.poster_path} title={movie.title} />
-                <h3 className="mt-3 font-display font-semibold leading-snug">{movie.title}</h3>
-                <p className="text-sm text-muted">{movie.release_date?.slice(0, 4) || 'Unreleased'}</p>
-                <button
-                  type="button"
-                  className={`${saved ? 'btn-ghost' : 'btn-primary'} mt-3 px-3 py-2`}
-                  aria-pressed={saved}
-                  onClick={() => (saved ? removeFavorite(uid, movie.id) : addFavorite(uid, movie))}
-                >
-                  {saved ? '★ Favourite' : '☆ Add to favourites'}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {result && (
+        <>
+          <p className="mt-8 text-muted" role="status">
+            {result.totalResults === 0 ? 'No movies found' : `${result.totalResults.toLocaleString()} ${result.totalResults === 1 ? 'movie' : 'movies'}`}
+            {matchedText && <> {matchedText}</>}.
+          </p>
+          <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+            {result.results.map((movie) => {
+              const saved = Boolean(profile.favorites?.[movie.id]);
+              return (
+                <li key={movie.id} className="flex flex-col">
+                  <Poster path={movie.posterPath} title={movie.title} />
+                  <h3 className="mt-3 font-display font-semibold leading-snug">{movie.title}</h3>
+                  <p className="text-sm text-muted">
+                    {movie.year ?? 'Unreleased'}
+                    {movie.rating !== null && <> · ★ {movie.rating}</>}
+                  </p>
+                  <button
+                    type="button"
+                    className={`${saved ? 'btn-ghost' : 'btn-primary'} mt-auto px-3 py-2`}
+                    aria-pressed={saved}
+                    onClick={() => (saved ? removeFavorite(uid, movie.id) : addFavorite(uid, movie))}
+                  >
+                    {saved ? '★ Favourite' : '☆ Add to favourites'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {result.page < result.totalPages && (
+            <div className="mt-10 text-center">
+              <button type="button" className="btn-ghost" disabled={isLoading} onClick={() => run({ ...query, page: result.page + 1 }, true)}>
+                {isLoading ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+/** "directed by Christopher Nolan, starring Leonardo DiCaprio" — confirms who the names matched. */
+function describeMatch({ matched }: MovieSearchResult) {
+  const parts = [];
+  if (matched.director) parts.push(`directed by ${matched.director.name}`);
+  if (matched.actors.length) parts.push(`starring ${matched.actors.map((a) => a.name).join(' and ')}`);
+  return parts.join(', ');
+}
+
+function Field({ id, label, className = '', ...input }: { id: string; label: string; className?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className={`space-y-2 ${className}`}>
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <input id={id} name={id} className="field" type="text" {...input} />
+    </div>
   );
 }

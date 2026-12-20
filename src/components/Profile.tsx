@@ -1,5 +1,5 @@
 import { useActionState, useEffect, useState } from 'react';
-import { imageUrl, listProviders, REGION, type TmdbProvider } from '../lib/tmdb';
+import { imageUrl, listProviders, REGION, type Provider } from '../lib/api';
 import { addService, removeService, signOut, updateDisplayName, type UserProfile } from '../lib/users';
 
 interface Props {
@@ -45,7 +45,7 @@ export default function Profile({ uid, email, profile }: Props) {
 }
 
 function ServicesPicker({ uid, profile }: { uid: string; profile: UserProfile }) {
-  const [providers, setProviders] = useState<TmdbProvider[] | null>(null);
+  const [providers, setProviders] = useState<Provider[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -71,19 +71,19 @@ function ServicesPicker({ uid, profile }: { uid: string; profile: UserProfile })
       {visible && (
         <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-6">
           {visible.map((p) => {
-            const selected = Boolean(mine[p.provider_id]);
+            const selected = Boolean(mine[p.id]);
             return (
-              <li key={p.provider_id}>
+              <li key={p.id}>
                 <button
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => (selected ? removeService(uid, p.provider_id) : addService(uid, p))}
+                  onClick={() => (selected ? removeService(uid, p.id) : addService(uid, p))}
                   className={`card flex w-full flex-col items-center gap-2 p-3 text-center text-xs transition ${
                     selected ? 'border-cyan bg-raised' : 'hover:border-cyan/50'
                   }`}
                 >
-                  <img src={imageUrl(p.logo_path, 'w92')} alt="" className="size-12 rounded-xl" loading="lazy" />
-                  <span className="line-clamp-2 font-medium">{p.provider_name}</span>
+                  <img src={imageUrl(p.logoPath, 'w92')} alt="" className="size-12 rounded-xl" loading="lazy" />
+                  <span className="line-clamp-2 font-medium">{p.name}</span>
                 </button>
               </li>
             );

@@ -1,4 +1,4 @@
-import { imageUrl } from '../lib/tmdb';
+import { imageUrl } from '../lib/api';
 
 export default function Poster({ path, title }: { path?: string | null; title: string }) {
   const src = imageUrl(path, 'w342');
