@@ -26,7 +26,7 @@ const TMDB: Record<string, unknown> = {
   '/search/movie?query=amelie&include_adult=false&page=1': { page: 1, total_pages: 1, total_results: 1, results: [film(194, 'Amélie', 2001, { genre_ids: [35] })] },
   '/discover/movie?with_genres=35&primary_release_year=2001&sort_by=popularity.desc&include_adult=false&page=2': { page: 2, total_pages: 900, total_results: 18000, results: [film(194, 'Amélie', 2001)] },
   '/movie/27205?append_to_response=credits%2Cwatch%2Fproviders': {
-    ...film(27205, 'Inception', 2010), runtime: 148, tagline: 'Your mind is the scene of the crime.', imdb_id: 'tt1375666',
+    ...film(27205, 'Inception', 2010), backdrop_path: '/bg.jpg', runtime: 148, tagline: 'Your mind is the scene of the crime.', imdb_id: 'tt1375666',
     genres: [{ id: 28, name: 'Action' }],
     credits: {
       cast: [{ id: 2, name: 'Joseph Gordon-Levitt', character: 'Arthur', order: 1 }, { id: 6193, name: 'Leonardo DiCaprio', character: 'Cobb', order: 0 }],
@@ -37,6 +37,12 @@ const TMDB: Record<string, unknown> = {
       GB: { flatrate: [{ provider_id: 9, provider_name: 'Prime Video' }] },
     } },
   },
+  '/movie/27205/images?include_image_language=en%2Cnull': { posters: [
+    { file_path: '/en.jpg', width: 2000, height: 3000, iso_639_1: 'en', vote_average: 5.2 },
+    { file_path: '/textless.jpg', width: 1400, height: 2100, iso_639_1: null, vote_average: 5.6 },
+  ] },
+  '/movie/27205/images?include_image_language=es%2Cfr%2Cnull': { posters: [] },
+  '/movie/155/images?include_image_language=en%2Cnull': { posters: [] },
   '/genre/movie/list': { genres: [{ id: 28, name: 'Action' }] },
   '/watch/providers/movie?watch_region=US': { results: [
     { provider_id: 9, provider_name: 'Prime Video', display_priority: 2 },
@@ -71,7 +77,14 @@ describe('GET /movies', () => {
     expect(body.results.map((m: any) => m.title)).toEqual(['Interstellar', 'Inception']);
     expect(body.results[0]).toEqual({
       id: 157336, title: 'Interstellar', year: 2014, releaseDate: '2014-01-01', overview: '',
-      posterPath: '/157336.jpg', genreIds: [12, 878], rating: 8,
+      posterPath: '/157336.jpg',
+      poster: {
+        small: 'https://image.tmdb.org/t/p/w185/157336.jpg',
+        medium: 'https://image.tmdb.org/t/p/w342/157336.jpg',
+        large: 'https://image.tmdb.org/t/p/w780/157336.jpg',
+        original: 'https://image.tmdb.org/t/p/original/157336.jpg',
+      },
+      genreIds: [12, 878], rating: 8,
     });
   });
 
@@ -128,6 +141,8 @@ describe('GET /movies/:id', () => {
       watch: { link: 'https://tmdb.org/watch', stream: [{ id: 8, name: 'Netflix', logoPath: '/n.jpg' }], rent: [], buy: [] },
     });
     expect(body.cast.map((c: any) => c.character)).toEqual(['Cobb', 'Arthur']);
+    expect(body.poster.large).toBe('https://image.tmdb.org/t/p/w780/27205.jpg');
+    expect(body.backdrop.large).toBe('https://image.tmdb.org/t/p/w1280/bg.jpg');
     expect(body).not.toHaveProperty('genreIds');
   });
 
@@ -147,6 +162,25 @@ describe('GET /movies/:id', () => {
 
   it('passes on 404s', async () => {
     expect((await get('/movies/1')).status).toBe(404);
+  });
+});
+
+describe('GET /movies/:id/posters', () => {
+  it('lists every poster, best rated first, English and textless by default', async () => {
+    const { body } = await get('/movies/27205/posters');
+    expect(body).toEqual([
+      { urls: expect.objectContaining({ original: 'https://image.tmdb.org/t/p/original/textless.jpg' }), width: 1400, height: 2100, language: null, rating: 5.6 },
+      { urls: expect.objectContaining({ small: 'https://image.tmdb.org/t/p/w185/en.jpg' }), width: 2000, height: 3000, language: 'en', rating: 5.2 },
+    ]);
+  });
+
+  it('takes other languages and checks them', async () => {
+    expect((await get('/movies/27205/posters?language=ES,fr')).status).toBe(200);
+    expect((await get('/movies/27205/posters?language=spanish')).status).toBe(400);
+  });
+
+  it('returns an empty list when there are none', async () => {
+    expect((await get('/movies/155/posters')).body).toEqual([]);
   });
 });
 

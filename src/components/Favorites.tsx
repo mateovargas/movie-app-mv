@@ -57,7 +57,7 @@ function FavoriteRow({ id, movie, myServices, onRemove }: {
   return (
     <li className="card flex gap-5 p-4 sm:p-5">
       <div className="w-20 shrink-0 sm:w-24">
-        <Poster path={movie.posterPath} title={movie.title} />
+        <Poster path={movie.posterPath} title={movie.title} sizes="96px" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">

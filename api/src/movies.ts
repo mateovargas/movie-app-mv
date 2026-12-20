@@ -12,13 +12,51 @@ import { HttpError } from './tmdb';
 
 /* ---------- What the API returns ---------- */
 
+const IMAGES = 'https://image.tmdb.org/t/p';
+
+/** Ready-to-use image links. TMDB serves each image at fixed widths. */
+export interface PosterUrls {
+  small: string; // 185px wide: lists and grids
+  medium: string; // 342px
+  large: string; // 780px: detail pages, retina grids
+  original: string; // full resolution, often 2000px+
+}
+
+export interface BackdropUrls {
+  small: string; // 300px
+  medium: string; // 780px
+  large: string; // 1280px
+  original: string;
+}
+
+export interface PosterImage {
+  urls: PosterUrls;
+  width: number;
+  height: number;
+  /** ISO 639-1 language of any text on the poster; null for textless art. */
+  language: string | null;
+  rating: number;
+}
+
+export function posterUrls(path: string | null | undefined): PosterUrls | null {
+  if (!path) return null;
+  return { small: `${IMAGES}/w185${path}`, medium: `${IMAGES}/w342${path}`, large: `${IMAGES}/w780${path}`, original: `${IMAGES}/original${path}` };
+}
+
+export function backdropUrls(path: string | null | undefined): BackdropUrls | null {
+  if (!path) return null;
+  return { small: `${IMAGES}/w300${path}`, medium: `${IMAGES}/w780${path}`, large: `${IMAGES}/w1280${path}`, original: `${IMAGES}/original${path}` };
+}
+
 export interface Movie {
   id: number;
   title: string;
   year: number | null;
   releaseDate: string | null;
   overview: string;
+  /** TMDB's image path, e.g. "/abc.jpg". Prefer `poster` for ready-made links. */
   posterPath: string | null;
+  poster: PosterUrls | null;
   genreIds: number[];
   rating: number | null;
 }
@@ -44,6 +82,8 @@ export interface WatchOptions {
 }
 
 export interface MovieDetails extends Omit<Movie, 'genreIds'> {
+  /** The wide still shown behind a film's title on TMDB. */
+  backdrop: BackdropUrls | null;
   tagline: string | null;
   runtime: number | null;
   imdbId: string | null;
@@ -81,6 +121,7 @@ export function toMovie(m: TmdbMovie): Movie {
     releaseDate: m.release_date || null,
     overview: m.overview ?? '',
     posterPath: m.poster_path ?? null,
+    poster: posterUrls(m.poster_path),
     genreIds: m.genre_ids ?? [],
     rating: m.vote_count ? Math.round((m.vote_average ?? 0) * 10) / 10 : null,
   };
@@ -223,6 +264,7 @@ export async function getMovie(tmdb: Tmdb, id: number, region: string): Promise<
   const { genreIds: _unused, ...base } = toMovie({ ...m, genre_ids: [] });
   return {
     ...base,
+    backdrop: backdropUrls(m.backdrop_path),
     tagline: m.tagline || null,
     runtime: m.runtime ?? null,
     imdbId: m.imdb_id ?? null,
@@ -234,6 +276,25 @@ export async function getMovie(tmdb: Tmdb, id: number, region: string): Promise<
       .map((c) => ({ ...toPerson(c), character: c.character || null })),
     watch: toWatch(m['watch/providers']?.results[region]),
   };
+}
+
+/**
+ * Every poster TMDB has for a film, best rated first. By default, English posters and
+ * textless ones; pass other languages (ISO 639-1) to include their versions.
+ */
+export async function listPosters(tmdb: Tmdb, id: number, languages: string[]): Promise<PosterImage[]> {
+  const { posters } = await tmdb<{
+    posters: { file_path: string; width: number; height: number; iso_639_1: string | null; vote_average: number }[];
+  }>(`/movie/${id}/images`, { include_image_language: [...languages, 'null'].join(',') });
+  return posters
+    .sort((a, b) => b.vote_average - a.vote_average)
+    .map((p) => ({
+      urls: posterUrls(p.file_path)!,
+      width: p.width,
+      height: p.height,
+      language: p.iso_639_1,
+      rating: Math.round(p.vote_average * 10) / 10,
+    }));
 }
 
 export async function listGenres(tmdb: Tmdb) {

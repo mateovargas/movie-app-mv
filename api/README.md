@@ -11,7 +11,8 @@ All `GET`, all JSON. Errors come back as `{ "error": "…" }` with a 4xx/5xx sta
 | Endpoint | What it returns |
 | --- | --- |
 | `/movies?title=&director=&actor=&genre=&year=&page=` | Movies matching **every** filter given (at least one). 20 per page. |
-| `/movies/:id?region=US` | Details: runtime, genres, directors, top cast, and where it streams, rents or sells in that country. |
+| `/movies/:id?region=US` | Details: poster, backdrop, runtime, genres, directors, top cast, and where it streams, rents or sells in that country. |
+| `/movies/:id/posters?language=en` | Every poster TMDB has for the film, best rated first. English and textless by default; `language=en,es` adds others. |
 | `/genres` | Genre ids and names, for the `genre` filter. |
 | `/providers?region=US` | Streaming services in a country, most popular first. |
 
@@ -32,6 +33,22 @@ known for that role (directing for `director`, acting for `actor`).
 How it works: with names, it looks up each person, intersects their filmographies, then filters by title,
 genre and year. With a title only, it uses TMDB's text search. With only genre/year, TMDB's discover
 endpoint. TMDB responses are cached at Cloudflare's edge for an hour.
+
+### Posters
+
+Every movie in every response has a `poster` with ready-made links (or `null` if TMDB has none):
+
+```json
+"poster": {
+  "small": "https://image.tmdb.org/t/p/w185/abc.jpg",
+  "medium": "https://image.tmdb.org/t/p/w342/abc.jpg",
+  "large": "https://image.tmdb.org/t/p/w780/abc.jpg",
+  "original": "https://image.tmdb.org/t/p/original/abc.jpg"
+}
+```
+
+Details also include `backdrop`, the wide still TMDB shows behind a film's title, in the same shape
+(300, 780 and 1280px wide, plus original). Images are served straight from TMDB's image CDN, which needs no key.
 
 ## Develop
 

@@ -5,6 +5,22 @@ const IMAGES = 'https://image.tmdb.org/t/p';
 
 export const REGION = (import.meta.env.VITE_REGION || 'US').toUpperCase();
 
+/** Full image links at TMDB's standard widths: small 185px, medium 342px, large 780px. */
+export interface ImageUrls {
+  small: string;
+  medium: string;
+  large: string;
+  original: string;
+}
+
+export interface PosterImage {
+  urls: ImageUrls;
+  width: number;
+  height: number;
+  language: string | null;
+  rating: number;
+}
+
 export interface Movie {
   id: number;
   title: string;
@@ -12,6 +28,7 @@ export interface Movie {
   releaseDate: string | null;
   overview: string;
   posterPath: string | null;
+  poster: ImageUrls | null;
   genreIds: number[];
   rating: number | null;
 }
@@ -30,6 +47,7 @@ export interface Provider {
 }
 
 export interface MovieDetails extends Omit<Movie, 'genreIds'> {
+  backdrop: ImageUrls | null;
   tagline: string | null;
   runtime: number | null;
   imdbId: string | null;
@@ -97,6 +115,11 @@ export function getMovie(id: number | string, signal?: AbortSignal) {
   return api<MovieDetails>(`/movies/${id}`, { region: REGION }, signal);
 }
 
+/** Every poster for a film, best rated first; English and textless unless other languages are given. */
+export function listPosters(id: number | string, languages: string[] = ['en'], signal?: AbortSignal) {
+  return api<PosterImage[]>(`/movies/${id}/posters`, { language: languages.join(',') }, signal);
+}
+
 export function listGenres(signal?: AbortSignal) {
   return api<Genre[]>('/genres', {}, signal);
 }
@@ -105,6 +128,6 @@ export function listProviders(signal?: AbortSignal) {
   return api<Provider[]>('/providers', { region: REGION }, signal);
 }
 
-export function imageUrl(path: string | null | undefined, size: 'w92' | 'w185' | 'w342' = 'w185') {
+export function imageUrl(path: string | null | undefined, size: 'w92' | 'w185' | 'w342' | 'w780' = 'w185') {
   return path ? `${IMAGES}/${size}${path}` : undefined;
 }
