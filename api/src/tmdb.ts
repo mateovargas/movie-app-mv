@@ -36,6 +36,8 @@ export interface TmdbProvider {
 export interface TmdbWatchOptions {
   link?: string;
   flatrate?: TmdbProvider[];
+  free?: TmdbProvider[];
+  ads?: TmdbProvider[];
   rent?: TmdbProvider[];
   buy?: TmdbProvider[];
 }

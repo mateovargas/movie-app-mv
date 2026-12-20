@@ -96,7 +96,7 @@ export function updateDisplayName(uid: string, displayName: string) {
   return set(ref(db, `users/${uid}/displayName`), displayName.trim());
 }
 
-export function addFavorite(uid: string, movie: Movie) {
+export function addFavorite(uid: string, movie: Pick<Movie, 'id' | 'title' | 'posterPath' | 'releaseDate'>) {
   const favorite: FavoriteMovie = { title: movie.title, addedAt: Date.now() };
   if (movie.posterPath) favorite.posterPath = movie.posterPath;
   if (movie.releaseDate) favorite.releaseDate = movie.releaseDate;

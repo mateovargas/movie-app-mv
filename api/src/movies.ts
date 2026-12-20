@@ -75,8 +75,15 @@ export interface Provider {
 }
 
 export interface WatchOptions {
+  region: string;
+  /** TMDB's page listing every option, with links out to each service. */
   link: string | null;
+  /** Included with a subscription (Netflix, Max…). */
   stream: Provider[];
+  /** Free with ads (Tubi, Pluto TV…). */
+  ads: Provider[];
+  /** Free outright, often with a library card (Kanopy, Hoopla…). */
+  free: Provider[];
   rent: Provider[];
   buy: Provider[];
 }
@@ -135,10 +142,13 @@ function toProvider(p: TmdbProvider): Provider {
   return { id: p.provider_id, name: p.provider_name, logoPath: p.logo_path ?? null };
 }
 
-function toWatch(w: TmdbWatchOptions | undefined): WatchOptions {
+function toWatch(w: TmdbWatchOptions | undefined, region: string): WatchOptions {
   return {
+    region,
     link: w?.link ?? null,
     stream: (w?.flatrate ?? []).map(toProvider),
+    ads: (w?.ads ?? []).map(toProvider),
+    free: (w?.free ?? []).map(toProvider),
     rent: (w?.rent ?? []).map(toProvider),
     buy: (w?.buy ?? []).map(toProvider),
   };
@@ -274,8 +284,14 @@ export async function getMovie(tmdb: Tmdb, id: number, region: string): Promise<
       .sort((a, b) => a.order - b.order)
       .slice(0, 12)
       .map((c) => ({ ...toPerson(c), character: c.character || null })),
-    watch: toWatch(m['watch/providers']?.results[region]),
+    watch: toWatch(m['watch/providers']?.results[region], region),
   };
+}
+
+/** Just where a film can be watched: lighter than full details, for lists of movies. */
+export async function getWatch(tmdb: Tmdb, id: number, region: string): Promise<WatchOptions> {
+  const { results } = await tmdb<{ results: Record<string, TmdbWatchOptions> }>(`/movie/${id}/watch/providers`);
+  return toWatch(results[region], region);
 }
 
 /**

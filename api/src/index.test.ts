@@ -43,6 +43,16 @@ const TMDB: Record<string, unknown> = {
   ] },
   '/movie/27205/images?include_image_language=es%2Cfr%2Cnull': { posters: [] },
   '/movie/155/images?include_image_language=en%2Cnull': { posters: [] },
+  '/movie/597/watch/providers': { results: {
+    US: {
+      link: 'https://tmdb.org/597/watch',
+      flatrate: [{ provider_id: 337, provider_name: 'Disney Plus', logo_path: '/d.jpg' }],
+      ads: [{ provider_id: 73, provider_name: 'Tubi TV', logo_path: '/t.jpg' }],
+      free: [{ provider_id: 191, provider_name: 'Kanopy', logo_path: '/k.jpg' }],
+      rent: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/a.jpg' }],
+      buy: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/a.jpg' }],
+    },
+  } },
   '/genre/movie/list': { genres: [{ id: 28, name: 'Action' }] },
   '/watch/providers/movie?watch_region=US': { results: [
     { provider_id: 9, provider_name: 'Prime Video', display_priority: 2 },
@@ -138,7 +148,7 @@ describe('GET /movies/:id', () => {
     expect(body).toMatchObject({
       title: 'Inception', runtime: 148, imdbId: 'tt1375666',
       directors: [{ id: 525, name: 'Christopher Nolan' }],
-      watch: { link: 'https://tmdb.org/watch', stream: [{ id: 8, name: 'Netflix', logoPath: '/n.jpg' }], rent: [], buy: [] },
+      watch: { region: 'US', link: 'https://tmdb.org/watch', stream: [{ id: 8, name: 'Netflix', logoPath: '/n.jpg' }], ads: [], free: [], rent: [], buy: [] },
     });
     expect(body.cast.map((c: any) => c.character)).toEqual(['Cobb', 'Arthur']);
     expect(body.poster.large).toBe('https://image.tmdb.org/t/p/w780/27205.jpg');
@@ -162,6 +172,27 @@ describe('GET /movies/:id', () => {
 
   it('passes on 404s', async () => {
     expect((await get('/movies/1')).status).toBe(404);
+  });
+});
+
+describe('GET /movies/:id/watch', () => {
+  it('lists every way to watch, including free and ad-supported services', async () => {
+    const { status, body } = await get('/movies/597/watch');
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      region: 'US',
+      link: 'https://tmdb.org/597/watch',
+      stream: [{ id: 337, name: 'Disney Plus', logoPath: '/d.jpg' }],
+      ads: [{ id: 73, name: 'Tubi TV', logoPath: '/t.jpg' }],
+      free: [{ id: 191, name: 'Kanopy', logoPath: '/k.jpg' }],
+      rent: [{ id: 2, name: 'Apple TV', logoPath: '/a.jpg' }],
+      buy: [{ id: 2, name: 'Apple TV', logoPath: '/a.jpg' }],
+    });
+  });
+
+  it('returns empty lists for a region with nothing', async () => {
+    const { body } = await get('/movies/597/watch?region=JP');
+    expect(body).toMatchObject({ region: 'JP', link: null, stream: [], ads: [], free: [] });
   });
 });
 

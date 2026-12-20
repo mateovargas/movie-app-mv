@@ -12,6 +12,7 @@ All `GET`, all JSON. Errors come back as `{ "error": "…" }` with a 4xx/5xx sta
 | --- | --- |
 | `/movies?title=&director=&actor=&genre=&year=&page=` | Movies matching **every** filter given (at least one). 20 per page. |
 | `/movies/:id?region=US` | Details: poster, backdrop, runtime, genres, directors, top cast, and where it streams, rents or sells in that country. |
+| `/movies/:id/watch?region=US` | Just where to watch it: `stream` (subscription), `ads` (free with ads), `free`, `rent`, `buy`, each a list of services. Lighter than full details. |
 | `/movies/:id/posters?language=en` | Every poster TMDB has for the film, best rated first. English and textless by default; `language=en,es` adds others. |
 | `/genres` | Genre ids and names, for the `genre` filter. |
 | `/providers?region=US` | Streaming services in a country, most popular first. |
@@ -33,6 +34,26 @@ known for that role (directing for `director`, acting for `actor`).
 How it works: with names, it looks up each person, intersects their filmographies, then filters by title,
 genre and year. With a title only, it uses TMDB's text search. With only genre/year, TMDB's discover
 endpoint. TMDB responses are cached at Cloudflare's edge for an hour.
+
+### Where to watch
+
+`/movies/:id` (as `watch`) and `/movies/:id/watch` return:
+
+```json
+{
+  "region": "US",
+  "link": "https://www.themoviedb.org/movie/27205-inception/watch?locale=US",
+  "stream": [{ "id": 9, "name": "Prime Video", "logoPath": "/…jpg" }],
+  "ads":    [{ "id": 73, "name": "Tubi TV", "logoPath": "/…jpg" }],
+  "free":   [],
+  "rent":   [{ "id": 2, "name": "Apple TV", "logoPath": "/…jpg" }],
+  "buy":    [{ "id": 2, "name": "Apple TV", "logoPath": "/…jpg" }]
+}
+```
+
+Service ids match `/providers`, so they can be compared with the services a user has saved. TMDB gets this
+data from JustWatch and doesn't offer links straight into each service's app; `link` goes to TMDB's page,
+which has them.
 
 ### Posters
 

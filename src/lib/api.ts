@@ -54,7 +54,17 @@ export interface MovieDetails extends Omit<Movie, 'genreIds'> {
   genres: Genre[];
   directors: Person[];
   cast: (Person & { character: string | null })[];
-  watch: { link: string | null; stream: Provider[]; rent: Provider[]; buy: Provider[] };
+  watch: WatchOptions;
+}
+
+export interface WatchOptions {
+  region: string;
+  link: string | null;
+  stream: Provider[];
+  ads: Provider[];
+  free: Provider[];
+  rent: Provider[];
+  buy: Provider[];
 }
 
 export interface Genre {
@@ -113,6 +123,11 @@ export function searchMovies(q: MovieQuery, signal?: AbortSignal) {
 
 export function getMovie(id: number | string, signal?: AbortSignal) {
   return api<MovieDetails>(`/movies/${id}`, { region: REGION }, signal);
+}
+
+/** Just where a film can be watched, for lists of movies. */
+export function getWatch(id: number | string, signal?: AbortSignal) {
+  return api<WatchOptions>(`/movies/${id}/watch`, { region: REGION }, signal);
 }
 
 /** Every poster for a film, best rated first; English and textless unless other languages are given. */
