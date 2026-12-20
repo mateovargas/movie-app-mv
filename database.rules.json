@@ -1,0 +1,52 @@
+{
+  "rules": {
+    // username -> uid. Readable so sign-up can check a name is free; each name can be claimed once.
+    "usernames": {
+      ".read": true,
+      "$username": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "$username.matches(/^[a-z0-9_]{3,20}$/) && newData.parent().parent().child('users').child(auth.uid).child('username').val() === $username"
+      }
+    },
+    "users": {
+      "$uid": {
+        // A profile is private to its owner.
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['username', 'displayName', 'createdAt'])",
+
+        // Must be the name this user claimed under /usernames, and can never change.
+        "username": {
+          ".validate": "newData.isString() && (data.exists() ? data.val() === newData.val() : newData.parent().parent().parent().child('usernames').child(newData.val()).val() === $uid)"
+        },
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && (!data.exists() || data.val() === newData.val())"
+        },
+        // Keyed by TMDB movie id.
+        "favorites": {
+          "$movieId": {
+            ".validate": "$movieId.matches(/^[0-9]+$/) && newData.hasChildren(['title', 'addedAt'])",
+            "title": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "posterPath": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "releaseDate": { ".validate": "newData.isString() && newData.val().length <= 10" },
+            "addedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        // Keyed by TMDB watch-provider id.
+        "services": {
+          "$providerId": {
+            ".validate": "$providerId.matches(/^[0-9]+$/) && newData.hasChildren(['name'])",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
+            "logoPath": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
