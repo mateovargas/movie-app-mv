@@ -3,6 +3,7 @@ import { listGenres, searchMovies, type Genre, type MovieQuery, type MovieSearch
 import { addFavorite, removeFavorite, type UserProfile } from '../lib/users';
 import { movieHref } from '../hooks/useRoute';
 import Poster from './Poster';
+import StreamingSummary from './StreamingSummary';
 
 interface Props {
   uid: string;
@@ -73,6 +74,7 @@ export default function Discover({ uid, profile, params }: Props) {
   }
 
   const matchedText = result && describeMatch(result);
+  const myServices = new Set(Object.keys(profile.services ?? {}).map(Number));
 
   return (
     <section aria-labelledby="discover-heading">
@@ -119,14 +121,17 @@ export default function Discover({ uid, profile, params }: Props) {
                     {movie.year ?? 'Unreleased'}
                     {movie.rating !== null && <> · ★ {movie.rating}</>}
                   </p>
-                  <button
-                    type="button"
-                    className={`${saved ? 'btn-ghost' : 'btn-primary'} mt-auto px-3 py-2`}
-                    aria-pressed={saved}
-                    onClick={() => (saved ? removeFavorite(uid, movie.id) : addFavorite(uid, movie))}
-                  >
-                    {saved ? '★ Favourite' : '☆ Add to favourites'}
-                  </button>
+                  <StreamingSummary movieId={movie.id} mine={myServices} />
+                  <div className="mt-auto pt-3">
+                    <button
+                      type="button"
+                      className={`${saved ? 'btn-ghost' : 'btn-primary'} w-full px-3 py-2`}
+                      aria-pressed={saved}
+                      onClick={() => (saved ? removeFavorite(uid, movie.id) : addFavorite(uid, movie))}
+                    >
+                      {saved ? '★ Favourite' : '☆ Add to favourites'}
+                    </button>
+                  </div>
                 </li>
               );
             })}

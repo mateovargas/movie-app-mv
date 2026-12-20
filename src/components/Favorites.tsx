@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getMovie, imageUrl, REGION, type MovieDetails, type Provider } from '../lib/api';
+import { getMovie, type MovieDetails } from '../lib/api';
 import { removeFavorite, type FavoriteMovie, type UserProfile } from '../lib/users';
 import Poster from './Poster';
+import WatchProviders from './WatchProviders';
 import { movieHref } from '../hooks/useRoute';
 
 interface Props {
@@ -48,7 +49,7 @@ function FavoriteRow({ id, movie, myServices, onRemove }: {
   }, [id]);
 
   const streaming = details?.watch.stream ?? [];
-  const onMine = streaming.filter((p) => myServices.has(p.id));
+  const onMine = [...streaming, ...(details?.watch.ads ?? []), ...(details?.watch.free ?? [])].filter((p) => myServices.has(p.id));
   const credits = [
     movie.releaseDate?.slice(0, 4),
     details?.directors.length ? `Dir. ${details.directors.map((d) => d.name).join(', ')}` : null,
@@ -76,39 +77,21 @@ function FavoriteRow({ id, movie, myServices, onRemove }: {
           </button>
         </div>
 
-        <div className="mt-3 text-sm">
+        <div className="mt-4">
           {error ? (
-            <p className="text-muted">Couldn’t load streaming info.</p>
+            <p className="text-sm text-muted">Couldn’t load streaming info.</p>
           ) : !details ? (
-            <p className="text-muted">Checking where to watch…</p>
-          ) : streaming.length === 0 ? (
-            <p className="text-muted">Not streaming on a subscription service in {REGION}.</p>
+            <p className="text-sm text-muted">Checking where to watch…</p>
           ) : (
             <>
-              <p className={onMine.length ? 'font-semibold text-cyan' : 'text-muted'}>
-                {onMine.length ? `On your ${onMine.map((p) => p.name).join(', ')}` : 'Streaming on services you don’t have:'}
-              </p>
-              <ProviderLogos providers={streaming} highlight={myServices} />
+              {onMine.length > 0 && (
+                <p className="mb-3 text-sm font-semibold text-cyan">On your {onMine.map((p) => p.name).join(' and ')}</p>
+              )}
+              <WatchProviders watch={details.watch} mine={myServices} compact />
             </>
           )}
         </div>
       </div>
     </li>
-  );
-}
-
-function ProviderLogos({ providers, highlight }: { providers: Provider[]; highlight: Set<number> }) {
-  return (
-    <ul className="mt-2 flex flex-wrap gap-2">
-      {providers.map((p) => (
-        <li key={p.id} title={p.name}>
-          <img
-            src={imageUrl(p.logoPath, 'w92')}
-            alt={p.name}
-            className={`size-9 rounded-lg ${highlight.has(p.id) ? 'ring-2 ring-cyan' : 'opacity-60'}`}
-          />
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -4,11 +4,12 @@
  *
  *   GET /movies?title=&director=&actor=&actor=&genre=&year=&page=
  *   GET /movies/:id?region=US
+ *   GET /movies/:id/watch?region=US
  *   GET /movies/:id/posters?language=en
  *   GET /genres
  *   GET /providers?region=US
  */
-import { getMovie, listGenres, listPosters, listProviders, searchMovies } from './movies';
+import { getMovie, getWatch, listGenres, listPosters, listProviders, searchMovies } from './movies';
 import { createTmdb, HttpError, type Tmdb } from './tmdb';
 
 export interface Env {
@@ -50,6 +51,8 @@ async function route(url: URL, tmdb: Tmdb, env: Env): Promise<unknown> {
   }
   const movie = path.match(/^\/movies\/(\d+)$/);
   if (movie) return getMovie(tmdb, Number(movie[1]), regionParam(params, env));
+  const watch = path.match(/^\/movies\/(\d+)\/watch$/);
+  if (watch) return getWatch(tmdb, Number(watch[1]), regionParam(params, env));
   const posters = path.match(/^\/movies\/(\d+)\/posters$/);
   if (posters) {
     const languages = (params.get('language') || 'en').toLowerCase().split(',').map((l) => l.trim());
@@ -58,7 +61,7 @@ async function route(url: URL, tmdb: Tmdb, env: Env): Promise<unknown> {
   }
   if (path === '/genres') return listGenres(tmdb);
   if (path === '/providers') return listProviders(tmdb, regionParam(params, env));
-  if (path === '/') return { name: 'movie-app-mv-api', endpoints: ['/movies', '/movies/:id', '/movies/:id/posters', '/genres', '/providers'] };
+  if (path === '/') return { name: 'movie-app-mv-api', endpoints: ['/movies', '/movies/:id', '/movies/:id/watch', '/movies/:id/posters', '/genres', '/providers'] };
 
   throw new HttpError(404, 'Not found.');
 }

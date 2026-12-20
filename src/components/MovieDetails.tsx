@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { getMovie, imageUrl, REGION, type MovieDetails as Details, type Provider } from '../lib/api';
+import { getMovie, imageUrl, REGION, type MovieDetails as Details } from '../lib/api';
 import { personSearchHref } from '../hooks/useRoute';
 import { addFavorite, removeFavorite, type UserProfile } from '../lib/users';
 import Poster from './Poster';
+import WatchProviders from './WatchProviders';
 
 interface Props {
   id: number;
@@ -154,42 +155,17 @@ function Loaded({ movie, uid, profile }: { movie: Details; uid: string; profile:
           </section>
         </div>
 
-        <aside aria-labelledby="watch-heading" className="card h-fit space-y-5 p-6">
+        <aside aria-labelledby="watch-heading" className="card h-fit space-y-5 p-6 lg:sticky lg:top-24">
           <h2 id="watch-heading" className="font-display text-xl font-semibold">Where to watch in {REGION}</h2>
-          <WatchGroup label="Stream" providers={movie.watch.stream} mine={myServices} />
-          <WatchGroup label="Rent" providers={movie.watch.rent} mine={myServices} />
-          <WatchGroup label="Buy" providers={movie.watch.buy} mine={myServices} />
-          {!movie.watch.stream.length && !movie.watch.rent.length && !movie.watch.buy.length && (
-            <p className="text-sm text-muted">Not available to watch online here yet.</p>
-          )}
+          <WatchProviders watch={movie.watch} mine={myServices} />
           {movie.watch.link && (
             <a href={movie.watch.link} target="_blank" rel="noopener noreferrer" className="block text-sm font-medium text-cyan hover:underline">
-              All options on TMDB <span className="sr-only">(opens in a new tab)</span>↗
+              Open on TMDB for links to each service <span className="sr-only">(opens in a new tab)</span>↗
             </a>
           )}
         </aside>
       </div>
     </>
-  );
-}
-
-function WatchGroup({ label, providers, mine }: { label: string; providers: Provider[]; mine: Set<number> }) {
-  if (!providers.length) return null;
-  return (
-    <div>
-      <h3 className="text-xs font-semibold tracking-widest text-muted uppercase">{label}</h3>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {providers.map((p) => (
-          <li key={p.id} title={mine.has(p.id) ? `${p.name} (yours)` : p.name}>
-            <img
-              src={imageUrl(p.logoPath, 'w92')}
-              alt={p.name}
-              className={`size-11 rounded-xl ${mine.has(p.id) ? 'ring-2 ring-cyan ring-offset-2 ring-offset-surface' : ''}`}
-            />
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
